@@ -164,7 +164,7 @@
 .attribute-control textarea {
   width: auto;
 }
-.wp-core-ui button.button-secondary .dashicons {
+button .dashicons {
   vertical-align: middle;
   width: 24px;
   height: 24px;
