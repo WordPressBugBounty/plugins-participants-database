@@ -9,7 +9,7 @@
  * @author     Roland Barker <webdeign@xnau.com>
  * @copyright  2018 xnau webdesign
  * @license    GPL2
- * @version    2.15
+ * @version    2.16
  * @link       http://xnau.com/wordpress-plugins/
  */
 defined( 'ABSPATH' ) || exit;
@@ -179,7 +179,7 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
   {
     if ( $print )
     {
-      echo wp_kses( $this->get_value_display(), Participants_Db::allowed_html( 'post' ) );
+      echo $this->get_value_display();
     }
     else
     {
@@ -199,13 +199,22 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
   }
 
   /**
-   * supplies the raw value of the field
+   * supplies the base value of the field
+   * 
+   * we do the sanitizing here so that user input is always sanitized before use
    * 
    * @return string|int value
    */
   public function value()
   {
-    return is_null( $this->value ) ? '' : $this->value;
+    switch (true){
+        case is_null( $this->value ):
+            return '';
+        case is_array( $this->value ):
+            return $this->clean_html_array( $this->value );
+        default:
+            return $this->clean_html( $this->value );
+    }
   }
 
   /**
@@ -1152,6 +1161,35 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
       $this->link = $this->value;
     }
   }
+  
+  /**
+   * strips out disallowed HTML
+   * 
+   * @param string $HTML
+   * @return string
+   */
+  private function clean_html( $HTML )
+  {
+      return wp_kses( html_entity_decode( $HTML, ENT_QUOTES ), Participants_Db::allowed_html( 'post' ) );
+  }
+  
+  /**
+   * strips html out of a user-submitted array
+   * 
+   * @param array $array
+   * @return array
+   */
+  private function clean_html_array( Array $array )
+  {
+      $clean = array();
+      foreach( $array as $name => $value )
+      {
+          $clean_name = is_numeric( $name ) ? $name : $this->clean_html($name);
+          $clean[ $clean_name ] = $this->clean_html($value);
+      }
+      
+      return $clean;
+  }
 
   /**
    * returns an element value formatted for display
@@ -1216,9 +1254,13 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
             }
 
             $return = $image->get_image_html();
-          } elseif ( $image->file_exists ) {
+          } 
+          elseif ( $image->file_exists ) 
+          {
             $return = $image->get_image_file();
-          } else {
+          } 
+          else 
+          {
             $return = $this->value();
           }
 
@@ -1235,7 +1277,7 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
               
             } elseif ( $this->has_content() && Participants_Db::is_allowed_file_extension( $this->value(), $this->allowed_extensions() ) ) {
               
-              $this->set_link( filter_var( Participants_Db::files_uri() . $this->value, FILTER_VALIDATE_URL ) );
+              $this->set_link( filter_var( Participants_Db::files_uri() . $this->value(), FILTER_VALIDATE_URL ) );
               
               if ( !Participants_Db::is_admin() && $this->link() && strlen( $this->default ) > 0 ) {
                 $this->value = $this->default;
@@ -1257,9 +1299,9 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
         case 'date' :
           if ( $this->has_value() ) {
             if ( isset( $this->attributes['format'] ) ) {
-              $return = PDb_Date_Display::get_date_with_format( $this->value, $this->attributes['format'], __METHOD__ . ' date field' );
+              $return = PDb_Date_Display::get_date_with_format( $this->value(), $this->attributes['format'], __METHOD__ . ' date field' );
             } else {
-              $return = PDb_Date_Display::get_date( $this->value, __METHOD__ . ' date field' );
+              $return = PDb_Date_Display::get_date( $this->value(), __METHOD__ . ' date field' );
             }
           }
           $return = $return ? $return : '';
@@ -1448,16 +1490,30 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
   /**
    * provides an image object
    * 
+   * returns a cached object if found
+   * 
    * @return PDb_Image instance
    */
   protected function image_instance()
   {
-    return new PDb_Image( array(
-        'filename' => $this->value(),
-        'link' => $this->link(),
-        'module' => $this->module(),
-        'attributes' => $this->attributes(),
+      $filename = $this->value();
+      $image_instance = $filename !== '' ? wp_cache_get( $filename, $this->name() ) : false;
+      
+      if ( ! is_a( $image_instance, 'PDb_Image' ) )
+      {
+        $image_instance = new PDb_Image( array(
+            'filename' => $filename,
+            'link' => $this->link(),
+            'module' => $this->module(),
+            'attributes' => $this->attributes(),
             ) );
+        
+        if ( $filename !== '' ) {
+            wp_cache_set( $filename, $image_instance, $this->name(), Participants_Db::cache_expire() );
+        }
+      }
+      
+      return $image_instance;
   }
   
   /**

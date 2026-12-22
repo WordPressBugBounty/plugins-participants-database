@@ -309,6 +309,11 @@ p.submit.top-bar-submit  {
 
 
 /*** ***/
+.participants_db .pdb-width-sizing {
+  field-sizing: content;
+  min-width: 3em;
+  max-width: max-content !important;
+}
 .admin-edit-participant .fieldnote {
   color: #AAAAAA;
   font-style: italic;

@@ -364,6 +364,7 @@ class PDb_List_Admin {
                               'name' => 'search_field[' . $i . ']',
                               'value' => $filter_set[ 'search_field' ],
                               'options' => $field_selector->options(),
+                              'class' => 'pdb-width-sizing',
                           );
                           PDb_FormElement::print_element( $element );
                           ?>
@@ -376,6 +377,7 @@ class PDb_List_Admin {
                                 'type' => 'dropdown',
                                 'name' => 'operator[' . $i . ']',
                                 'value' => $filter_set[ 'operator' ],
+                                'class' => 'pdb-width-sizing',
                                 'options' => array(
                                     PDb_FormElement::null_select_key() => false,
                                     esc_html__( 'is', 'participants-database' ) => '=',
@@ -433,6 +435,7 @@ class PDb_List_Admin {
                             'name' => 'sortBy',
                             'value' => self::$list_filter->value( 'sortBy' ),
                             'options' => $field_selector->options(),
+                            'class' => 'pdb-width-sizing',
                         );
                         PDb_FormElement::print_element( $element );
 
@@ -500,7 +503,7 @@ class PDb_List_Admin {
                                   'name' => 'list_limit',
                                   'value' => self::$page_list_limit,
                                   'attributes' => array(
-                                      'style' => 'width:2.8em',
+                                      'class' => 'pdb-width-sizing',
                                       'maxLength' => '3'
                                   )
                                       )
@@ -829,6 +832,7 @@ class PDb_List_Admin {
         'name' => 'with_selected',
         'value' => $with_selected_value,
         'options' => $with_selected_selections,
+        'class' => 'pdb-width-sizing',
     );
 
     $html = array(

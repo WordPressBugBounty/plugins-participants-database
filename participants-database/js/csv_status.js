@@ -1,7 +1,7 @@
 /**
  * 
  * @author Roland Barker <webdesign@xnau.com>
- * @version 1.2
+ * @version 1.2.1
  */
 PDb_CSV_Status = (function ($) {
   var importing = true;
@@ -21,13 +21,13 @@ PDb_CSV_Status = (function ($) {
   {
     if (jqXHR.status == 200) {
       if (importing){
-        $('#message .import-tally-report').remove();
-        if (messageFrame.find('#realtime').length === 0)
-        {
-          messageFrame.append($('<p id="realtime"></p><p class="progressbar"><progress id="realtime-progress" max="'+data.length+'" value="0" >0%</progress></p>'));
-        }
         if (data.progress){
+            if (messageFrame.find('#realtime').length === 0)
+            {
+              messageFrame.append($('<p id="realtime"></p><p class="progressbar"><progress id="realtime-progress" max="'+data.length+'" value="0" >0%</progress></p>'));
+            }
           $('#realtime-progress').val(data.progress).text(data.progress+"%");
+          $('#message .import-tally-report').remove();
           messageFrame.find('#realtime').html(data.html);
           if(data.progress===data.length){
             display_complete();

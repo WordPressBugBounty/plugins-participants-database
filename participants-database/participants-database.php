@@ -4,7 +4,7 @@
  * Plugin URI: https://xnau.com/wordpress-plugins/participants-database
  * Description: Plugin for managing a database of participants, members or volunteers
  * Author: Roland Barker, xnau webdesign
- * Version: 2.7.8.4
+ * Version: 2.7.9
  * Author URI: https://xnau.com
  * License: GPL3
  * Text Domain: participants-database
@@ -747,7 +747,7 @@ class Participants_Db extends PDb_Base {
     wp_register_style( self::$prefix . 'frontend', plugins_url( '/css/participants-database.css', __FILE__ ), null, self::$plugin_version . '.1' );
     wp_add_inline_style(self::$prefix . 'frontend', self::inline_css() );
     
-    wp_register_style( self::$prefix . 'admin', plugins_url( '/css/PDb-admin.css', __FILE__ ), false, self::$plugin_version . '1.3' );
+    wp_register_style( self::$prefix . 'admin', plugins_url( '/css/PDb-admin.css', __FILE__ ), false, self::$plugin_version . '1.4' );
     wp_register_style( $manage_fields_handle, plugins_url( '/css/PDb-manage-fields.css', __FILE__ ), array( self::$prefix . 'admin' ), self::$plugin_version . '.1' );
 
     if ( false !== stripos( $hook, 'participants-database' ) )
@@ -823,7 +823,7 @@ class Participants_Db extends PDb_Base {
     if ( strpos( $hook, 'participants-database-upload_csv') !== false && self::plugin_setting_is_true( 'background_import' ) )
     {
       $handle = 'csv-status';
-      wp_register_script( $handle, self::asset_url( "js/csv_status$min.js" ), array('jquery'), '1.5' );
+      wp_register_script( $handle, self::asset_url( "js/csv_status$min.js" ), array('jquery'), '1.2.1' );
       
       if ( filter_input( INPUT_POST, 'csv_file_upload', FILTER_DEFAULT, \Participants_Db::string_sanitize(FILTER_NULL_ON_FAILURE) ) )
       {
@@ -2361,6 +2361,7 @@ class Participants_Db extends PDb_Base {
         'previous_multipage' => FILTER_SANITIZE_SPECIAL_CHARS,
         'export_selection' => FILTER_SANITIZE_SPECIAL_CHARS,
         'pdb_modified' => FILTER_VALIDATE_INT,
+        'instance_index' => FILTER_VALIDATE_INT,
     );
     /*
      * $post_input is used for control functions, not for the dataset
@@ -2368,8 +2369,9 @@ class Participants_Db extends PDb_Base {
     $post_input = filter_input_array( INPUT_POST, $post_sanitize );
 
     // only process POST arrays from this plugin's pages
-    if ( empty( $post_input['subsource'] ) || $post_input['subsource'] != self::PLUGIN_NAME or empty( $post_input['action'] ) )
+    if ( empty( $post_input['subsource'] ) || $post_input['subsource'] != self::PLUGIN_NAME or empty( $post_input['action'] ) ) {
       return;
+    }
 
     // add a filter to check the submission before anything is done with it
     if ( self::apply_filters( 'check_submission', true ) === false )
@@ -2389,8 +2391,13 @@ class Participants_Db extends PDb_Base {
      * of fields, not just what's found in the POST array
      */
     $columns = false;
-    if ( !empty( $post_input['pdb_data_keys'] ) ) {
-      $columns = self::get_data_key_columns( $post_input['pdb_data_keys'] );
+    
+    $session_key = PDb_Shortcode::field_list_session_key( $post_input['action'], $post_input['instance_index'] );
+    $session_columns = self::$session->get($session_key);
+    self::$session->clear($session_key);
+    
+    if ( $session_columns ) {
+      $columns = self::get_field_indices( $session_columns, false );
     }
 
     /*
@@ -2739,11 +2746,20 @@ class Participants_Db extends PDb_Base {
 
       case 'signup' :
 
-        if ( !self::nonce_check( filter_input( INPUT_POST, 'session_hash', FILTER_SANITIZE_SPECIAL_CHARS ), self::$main_submission_nonce_key . $post_input['action'] ) )
+        if ( !self::nonce_check( filter_input( INPUT_POST, 'session_hash', FILTER_SANITIZE_SPECIAL_CHARS ), self::$main_submission_nonce_key . $post_input['action'] ) ) {
           return;
-
+        }
+        
+        if ( ! $session_columns ) {
+            // no session found: abort the submission
+            Participants_Db::debug_log(__METHOD__.' signup form aborted due to missing session', 2 );
+            return;
+         }
+        
         $_POST['private_id'] = '';
-        $columns[] = 'private_id';
+        if ( is_array( $columns ) ) {
+         $columns[] = 'private_id';
+        }
 
         /*
          * route the $_POST data through a callback if defined
@@ -3304,20 +3320,23 @@ class Participants_Db extends PDb_Base {
    */
   public static function pdb_list_filter()
   { 
-    $multi = isset( $_POST['search_field'] ) && is_array( $_POST['search_field'] );
-    $postinput = filter_input_array( INPUT_POST, self::search_post_filter( $multi ) );
+    if ( check_ajax_referer( PDb_List::$list_filter_nonce_key ) )
+    {
+        $multi = isset( $_POST['search_field'] ) && is_array( $_POST['search_field'] );
+        $postinput = filter_input_array( INPUT_POST, self::search_post_filter( $multi ) );
 
-    self::$instance_index = empty( $postinput['target_instance'] ) ? $postinput['instance_index'] : $postinput['target_instance'];
+        self::$instance_index = empty( $postinput['target_instance'] ) ? $postinput['instance_index'] : $postinput['target_instance'];
 
-    global $post;
+        global $post;
 
-    if ( !is_object( $post ) ) {
-      $post = get_post( $postinput['postID'] );
+        if ( !is_object( $post ) ) {
+          $post = get_post( $postinput['postID'] );
+        }
+
+        self::print_list_search_result( $post, self::$instance_index );
+
+        do_action( Participants_Db::$prefix . 'list_ajax_complete', $post );
     }
-
-    self::print_list_search_result( $post, self::$instance_index );
-
-    do_action( Participants_Db::$prefix . 'list_ajax_complete', $post );
 
     exit;
   }

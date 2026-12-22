@@ -8,7 +8,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2018  xnau webdesign
  * @license    GPL3
- * @version    1.4.1
+ * @version    1.4.3
  * @link       http://xnau.com/wordpress-plugins/
  * @depends    
  */
@@ -332,6 +332,11 @@ class PDb_Manage_Fields_Updates {
    */
   public function add_group()
   {
+    if ( ! check_admin_referer( self::action_key ) || ! Participants_Db::current_user_has_plugin_role( 'admin', __METHOD__ ) )
+    {
+      wp_die('unauthorized');
+    }
+    
     global $wpdb;
     $atts = array(
         'name' => filter_input( INPUT_POST, 'group_title', FILTER_CALLBACK, array( 'options' => 'PDb_Manage_Fields_Updates::make_name' ) ),
@@ -506,8 +511,9 @@ class PDb_Manage_Fields_Updates {
 
       case 'reorder_fields':
 
-        parse_str( filter_input( INPUT_POST, 'list', FILTER_DEFAULT, Participants_Db::string_sanitize() ), $list );
-        $update = array();
+        parse_str( filter_input( INPUT_POST, 'list', FILTER_CALLBACK, ['options' =>[ $this, 'sanitize_ordered_id_list_element' ] ] ), $list );
+        $update = array();    
+        
         foreach ( $list as $key => $value ) {
           $update[] = 'WHEN `id` = "' . filter_var( str_replace( 'row_', '', $key ), FILTER_SANITIZE_NUMBER_INT ) . '" THEN "' . filter_var( $value, FILTER_SANITIZE_NUMBER_INT ) . '"';
         }
@@ -516,8 +522,10 @@ class PDb_Manage_Fields_Updates {
         wp_send_json( array( 'status' => $result !== false ? 'success' : 'failed' ) );
 
       case 'reorder_groups':
-        parse_str( filter_input( INPUT_POST, 'list', FILTER_DEFAULT, Participants_Db::string_sanitize() ), $list );
+          
+        parse_str( filter_input( INPUT_POST, 'list', FILTER_CALLBACK, ['options' =>[ $this, 'sanitize_ordered_id_list_element' ] ] ), $list );
         $update = array();
+        
         foreach ( $list as $key => $value ) {
           $update[] = 'WHEN `id` = "' . filter_var( str_replace( 'order_', '', $key ), FILTER_DEFAULT, Participants_Db::string_sanitize() ) . '" THEN "' . filter_var( $value, FILTER_SANITIZE_NUMBER_INT ) . '"';
         }
@@ -1124,7 +1132,21 @@ class PDb_Manage_Fields_Updates {
    */
   private function sanitize_id_list( $name = 'list' )
   {
-    return filter_var_array( $_POST[ $name ], FILTER_SANITIZE_NUMBER_INT );
+      // return an empty array if the list is an invalid type #3301
+    return isset( $_POST[ $name ] ) && is_array( $_POST[ $name ] ) ? filter_var_array( $_POST[ $name ], FILTER_SANITIZE_NUMBER_INT ) : array();
+  }
+  
+ /**
+  * sanitizes an element of an ordered list of ids
+  * 
+  * @param string $element the string to sanitize
+  * @return string|bool
+  */
+  private function sanitize_ordered_id_list_element( $element )
+  {
+      $check = preg_match( '/^[0-9&=]+$/', $element );
+      
+      return $check ? $element : '';
   }
 
   /**

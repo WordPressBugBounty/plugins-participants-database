@@ -87,7 +87,9 @@ class user_column extends base_column {
         }
 
         global $allowedposttags;
-        $this->value = is_null( $initialvalue ) ? null : wp_kses( stripslashes( $initialvalue ), $allowedposttags );
+        
+        $this->value = is_null( $initialvalue ) ? null : wp_kses( stripslashes( $initialvalue ), Participants_Db::allowed_html('post') );
+        
         break;
 
       case 'date':
@@ -140,7 +142,7 @@ class user_column extends base_column {
 
       case 'image-upload':
       case 'file-upload':
-
+          
         $this->value = is_null( $initialvalue ) ? null : Participants_Db::_prepare_string_mysql( trim( $initialvalue ) );
 
         $participant_id = $this->main_query()->record_id();

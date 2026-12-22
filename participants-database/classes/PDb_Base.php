@@ -8,7 +8,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2015 xnau webdesign
  * @license    GPL2
- * @version    1.16
+ * @version    1.17
  * @link       http://xnau.com/wordpress-plugins/
  */
 defined( 'ABSPATH' ) || exit;
@@ -685,7 +685,7 @@ return $field->name() === $fieldname;
   /**
    * provides the allowed HTML array for different contexts
    * 
-   * @param string $type for now, will be either "post" or "form"
+   * @param string $type 'post', 'form'
    * @return array
    */
   public static function allowed_html( $type )
@@ -698,12 +698,16 @@ return $field->name() === $fieldname;
       $base_attributes = [
           'id' => 1,
           'class' => 1,
-          'style' => 1,
-          'data-*' => 1,
+          'style' => 1
       ];
+      
+      if ( $type === 'form' )
+      {
+        $base_attributes += self::data_attribute_whitelist();
 
-      if ( Participants_Db::plugin_setting_is_true( 'allow_js_atts', false ) ) {
-        $base_attributes = $base_attributes + self::js_attributes();
+        if ( Participants_Db::plugin_setting_is_true( 'allow_js_atts', false ) ) {
+          $base_attributes = $base_attributes + self::js_attributes();
+        }
       }
 
       $allowed = [
@@ -811,9 +815,114 @@ return $field->name() === $fieldname;
     return Participants_Db::apply_filters( 'allowed_html_' . $type, $all_allowed );
   }
   
-  
-  
   /**
+   * provides a list of all data- attributes used by the plugin
+   * 
+   * @return array
+   */
+  private static function data_attribute_whitelist() 
+  {
+        $att_names = [
+            'dismiss',
+            'dismissable',
+            'action',
+            'id',
+            'title',
+            'thing-name',
+            'thing',
+            'message',
+            'email-values',
+            'submit',
+            'index',
+            'group-id',
+            'numid',
+            'title',
+            'fieldname',
+            'order',
+            'page',
+            'groupname',
+            'field-group',
+            'field-name',
+            'ref',
+            'fieldvalue',
+            'rating',
+            'favorited',
+            'field',
+            'record',
+            'placeholder',
+            'interactionid',
+            'layout',
+            'child-limit',
+            'type',
+            'parentid',
+            'return',
+            'typename',
+            'submit',
+            'groupname',
+            'default',
+            'fieldname',
+            'media',
+            'allowed',
+            'maxfiles',
+            'maxsize',
+            'acceptfiles',
+            'module',
+            'button_text',
+            'dragdrop_text',
+            'preview',
+            'media',
+            'grouptitle',
+            'wishlist',
+            'dismiss',
+            'userid',
+            'log',
+            'record_id',
+            'nonce',
+            'action',
+            'group-id',
+            'numid',
+            'logname',
+            'groupid',
+            'imagesrc',
+            'pw',
+            'toggle',
+            'field-name',
+            'pid',
+            'recaptcha-id'
+        ];
+        
+        $allowed = array();
+        
+        foreach( $att_names as $name )
+        {
+            $allowed[ 'data-' . $name ] = 1;
+        }
+        
+        return $allowed;
+    }
+    
+    /**
+     * clears out any JSON or JS arrays in html attributes
+     * 
+     * @param type $string
+     * @return string
+     */
+    public static function strip_json($string) {
+
+        $test_string = stripslashes( html_entity_decode( $string, ENT_QUOTES ));
+        
+        $pattern = '/=\s*\\\?["\']\s*([{\[][^}\]]*[}\]])/';
+
+        // Detects attribute fields with curly brackets or arrays
+        if (preg_match_all( $pattern, $test_string, $matches)) {
+            // if we find strings that look like json objects or arrays, strip them out
+            $string = preg_replace( $pattern, '', $test_string );
+        }
+        
+        return $string;
+    }
+
+    /**
    * tells if the current field allows HTML tags
    * 
    * @param string $fieldname
@@ -2020,9 +2129,6 @@ return $field->name() === $fieldname;
    */
   public static function delete_file( $filename )
   {
-    // sanitize the value to only point to plugin upload assets #3286
-    $asset_filename = PDb_Path::asset_path( basename( $filename ) );
-
     /**
      * provides a way to override the delete method: if the filter returns bool 
      * true or false, the normal delete method will be skipped. If the filter returns 
@@ -2033,15 +2139,28 @@ return $field->name() === $fieldname;
      * @param string filename
      * @return string|bool filename or bool false to skip deletion
      */
-    $result = self::apply_filters( 'delete_file', $asset_filename );
+    $result = self::apply_filters( 'delete_file', $filename );
 
-    if ( !is_bool( $result ) ) {
-      $current_dir = getcwd(); // save the current dir
-      chdir( self::files_path() ); // set the plugin uploads dir
-      $result = @unlink( $asset_filename ); // delete the file
-      chdir( $current_dir ); // change back to the previous directory
+    if ( !is_bool( $result ) ) 
+    {
+        $filepath = self::pdb_uploads_directory_path() . $filename;
+      
+        // safe delete method won't allow directory traversal
+        $result = wp_delete_file_from_directory( $filepath, self::pdb_uploads_directory_path() );
     }
+    
     return $result;
+  }
+  
+  
+  /**
+   * provides the Participants Database uploads directory path
+   * 
+   * @return string path
+   */
+  public static function pdb_uploads_directory_path()
+  {
+    return trailingslashit( \Participants_Db::files_path() );
   }
 
   /**

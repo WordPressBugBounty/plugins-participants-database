@@ -2,10 +2,10 @@
 Contributors: xnau
 Donate link: https://xnau.com/wordpress-plugins/participants-database
 Tags: database, directory, listing, mailing list, signup
-Requires at least: 5.0
-Tested up to: 6.8.3
-Requires PHP: 7.4
-Stable tag: 2.7.8.4
+Requires at least: 6.2
+Tested up to: 7.2
+Requires PHP: 8.3
+Stable tag: 2.7.9
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -296,6 +296,16 @@ Please report security bugs found in the source code of the Participants Databas
 3. Import CSV File: page where CSV files can be imported, includes detailed instructions and a blank spreadsheet download
 
 == Changelog ==
+
+= 2.7.9 =
+* fixed these vulnerabilities:
+* CVE-2026-112860 - Unauthenticated SQL Injection
+* CVE-2026-112861 - Authenticated (Contributor+) Insecure Direct Object Reference
+* CVE-2026-112862 - Unauthenticated PHP Object Injection
+* CVE-2026-96905 - Unauthenticated Sensitive Information Exposure
+* CVE-2026-96906 - Unauthenticated Server-Side Request Forgery
+* CVE-2026-96907 - Missing Authorization to Unauthenticated Arbitrary Record Modification
+* CVE-2026-96908 - Authenticated (Administrator+) SQL Injection
 
 = 2.7.8.4 =
 * fixed SQL injection vulnerability
@@ -683,7 +693,8 @@ Also:
 
 == Upgrade Notice ==
 
-2.7.8.4 is a security update
+2.7.9 is an important security update
+
 
 == Plugin Support ==
 

@@ -292,7 +292,7 @@ class tally {
   }
   
   /**
-   * saves the tally count to the transient
+   * clears the tally
    */
   private function clear()
   {
